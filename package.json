@@ -1,0 +1,31 @@
+{
+  "name": "ai-test-robot",
+  "version": "1.0.0",
+  "description": "AI-powered automated testing robot using Playwright MCP",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node src/index.js"
+  },
+  "keywords": [
+    "playwright",
+    "mcp",
+    "testing",
+    "automation",
+    "ai"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@playwright/test": "^1.40.0",
+    "playwright": "^1.40.0",
+    "openai": "^4.20.0",
+    "fs-extra": "^11.2.0",
+    "path": "^0.12.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0"
+  }
+}
+
