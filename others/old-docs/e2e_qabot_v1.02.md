@@ -1,5 +1,4 @@
 # E2E QA Bot v1.02 交接白皮書
-## Owner : 陳嘉暐 bradley8862@gmail.com
 ## Date : 2026.01.15
 
 ## 📋 目錄

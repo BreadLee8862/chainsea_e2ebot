@@ -1,316 +1,249 @@
-# 🤖 AI 自動化測試機器人
+# AI 自動化測試機器人
 
-基於 Cursor 和 Playwright MCP 的智能自動化測試工具，能夠自動分析網頁、生成測試案例、執行測試並生成詳細報告。
+基於 Claude Code 和 Playwright MCP 的智能自動化測試工具。透過 Claude Code Skills 驅動，自動分析網頁結構、生成測試案例、執行測試並產出詳細報告。
 
-## 📑 目錄
+## 目錄
 
+- [環境需求](#環境需求)
 - [快速開始](#快速開始)
-  - [安裝步驟](#安裝步驟)
-  - [配置 Cursor MCP](#配置-cursor-mcp)
 - [使用方法](#使用方法)
-  - [✨ 推薦：Cursor Chat 使用](#推薦cursor-chat-使用)
-  - [完整測試流程範例](#完整測試流程範例)
-  - [命令行使用](#命令行使用)
-- [執行流程圖](#執行流程圖)
+- [執行流程](#執行流程)
 - [功能特點](#功能特點)
 - [專案結構](#專案結構)
-- [輸出結果](#輸出結果)
+- [輸出產物](#輸出產物)
 - [常見問題](#常見問題)
 - [進階文檔](#進階文檔)
-- [📘 白皮書](#-白皮書)
+- [授權](#授權)
 
 ---
 
-## 🚀 快速開始
+## 環境需求
 
-### 安裝步驟
+| 項目 | 版本需求 |
+|------|----------|
+| Node.js | >= 18 |
+| Claude Code | 最新版本 |
+| Playwright | 透過 `npx playwright install` 安裝 |
 
-1. **安裝 Node.js 依賴**
+專案依賴 Playwright MCP 伺服器，配置定義於 `.mcp.json`。
+
+---
+
+## 快速開始
+
+### 安裝
+
+1. 安裝 Node.js 依賴
+
    ```bash
    npm install
    ```
 
-2. **安裝 Playwright 瀏覽器**
+2. 安裝 Playwright 瀏覽器
+
    ```bash
    npx playwright install
    ```
 
-### 配置 Cursor MCP
+### 驗證安裝
 
-在 Cursor 的 MCP 設定中（通常在 `Settings > MCP Servers`），添加以下配置：
+安裝完成後，在 Claude Code 中執行以下指令確認環境正常：
 
-```json
-{
-  "mcpServers": {
-    "playwright": {
-      "command": "npx",
-      "args": ["-y", "@playwright/mcp"]
-    }
-  }
-}
+```
+/quick-test https://example.com
 ```
 
-**重要**：配置完成後請**重啟 Cursor**，讓 Playwright MCP 工具生效。
+若成功產出 `reports/` 目錄下的測試案例記錄，表示環境配置完成。
 
 ---
 
-## 📖 使用方法
+## 使用方法
 
-### ✨ 推薦：Cursor Chat 使用
+本專案提供三個 Claude Code Skills，涵蓋測試的完整生命週期。
 
-**這是最簡單、最推薦的使用方式！**
+### /e2e-test -- 完整 E2E 測試
 
-在 Cursor 的對話框中，直接告訴 AI：
-
-```
-請使用 AI 測試機器人測試 https://example.com
-```
-
-或者更詳細的要求：
+執行完整的端對端測試流程：分析頁面、生成測試案例、產出 Playwright 腳本、執行測試、生成報告。
 
 ```
-請使用 AI 測試機器人測試 https://example.com/login
-
-重點測試：
-- 登入功能
-- 表單驗證
-- 錯誤處理
-- 安全性（SQL 注入、XSS）
+/e2e-test <URL> [測試需求描述]
 ```
 
-**AI 會自動：**
-- ✅ 使用 Playwright MCP 工具瀏覽網頁
-- ✅ 分析頁面結構並生成測試案例
-- ✅ 執行所有測試案例
-- ✅ 生成測試報告和測試案例記錄
-
-**更多 Cursor Chat 使用範例：**
+範例：
 
 ```
-# 基本測試
-請測試 https://example.com
-
-# 指定測試重點
-請測試 https://example.com/contact，重點測試表單驗證和必填欄位
-
-# 完整測試流程
-請執行完整的 AI 測試流程來測試 https://example.com：
-1. 分析網頁結構
-2. 生成測試案例（正面、負面、異常值）
-3. 執行所有測試
-4. 生成詳細報告
+/e2e-test https://example.com/login 重點測試登入功能與安全性
 ```
 
-### 完整測試流程範例
+輸出產物：
+- `scripts/*.js` -- Playwright 測試腳本
+- `reports/YYYYMMDD_e2eqa_HHMM.md` -- 測試報告
 
-以下是一個完整的測試流程範例，展示如何在 Cursor Chat 中使用 AI 測試機器人：
+### /quick-test -- 快速測試案例生成
 
-**在 Cursor 對話框中輸入：**
+快速分析頁面並生成測試案例，不執行測試。適用於測試規劃階段。
 
 ```
-請使用這組 AI 測試機器人測試 https://practicetestautomation.com/practice-test-login/?utm_source=chatgpt.com，重點測試表單登入，不要幫我建立其他檔案
+/quick-test <URL> [測試需求描述]
 ```
 
-**AI 會自動執行以下流程：**
+範例：
 
-1. **網頁分析階段**
-   - 使用 Playwright MCP 工具導航到目標網頁
-   - 抓取頁面結構（標題、連結、按鈕、表單、輸入框等）
-   - 識別可測試的元素和功能
-
-2. **測試案例生成階段**
-   - 基於頁面結構，使用混合模式生成測試案例
-   - 規則生成：快速生成基礎測試案例（正面、負面、異常值）
-   - AI 生成：智能生成進階測試案例（安全性、用戶體驗等）
-   - 自動合併去重，確保測試覆蓋全面
-
-3. **測試案例記錄階段**
-   - 自動記錄所有生成的測試案例到 `reports/YYYYMMDD_HHMM_testcases.md`
-   - 包含測試案例詳細信息和執行狀態
-
-4. **測試執行階段**
-   - 模擬真實用戶行為執行所有測試案例
-   - 記錄每個步驟的執行結果
-   - 自動截圖記錄
-
-5. **報告生成階段**
-   - 生成詳細的測試報告 `reports/YYYYMMDD_e2eqa_HHMM.md`
-   - 統計測試通過率
-   - 提供改善建議和優化方向
-
-**執行完成後，您會得到：**
-- ✅ 測試報告（包含測試摘要、詳細結果、改善建議）
-- ✅ 測試案例記錄（包含所有測試案例的詳細信息）
-- ✅ 測試截圖（每個測試案例的執行截圖）
-
-### 命令行使用
-
-如果您想使用命令行執行：
-
-```bash
-# 基本用法
-npm start https://example.com
-
-# 帶測試要求
-npm start https://example.com "重點測試表單驗證和安全性"
-
-# 使用參數格式
-npm start --url https://example.com --requirements "測試登入功能"
 ```
+/quick-test https://example.com/contact 分析表單驗證項目
+```
+
+輸出產物：
+- `reports/YYYYMMDD_HHMM_testcases.md` -- 測試案例記錄
+
+### /run-script -- 重新執行測試腳本
+
+執行 `scripts/` 目錄中既有的 Playwright 測試腳本。
+
+```
+/run-script [腳本檔名]
+```
+
+範例：
+
+```
+/run-script                          # 列出可用腳本
+/run-script latest                   # 執行最新腳本
+/run-script test_login_20250116.js   # 執行指定腳本
+```
+
+輸出產物：
+- `reports/*.md` -- 執行結果報告
 
 ---
 
-## 🔄 執行流程圖
-
-以下是 AI 測試機器人的完整執行流程：
+## 執行流程
 
 ```mermaid
 graph TD
-    A[開始：用戶提供 URL 和測試要求] --> B[初始化 MCP 客戶端]
-    B --> C[使用 Playwright MCP 導航到目標網頁]
-    C --> D[分析網頁結構]
-    D --> E[識別可測試元素]
-    E --> F[生成測試案例]
-    
-    F --> G[規則生成]
-    F --> H[AI 生成]
-    G --> I[合併和去重]
-    H --> I
-    
-    I --> J[記錄測試案例到文件]
-    J --> K[執行所有測試案例]
-    K --> L[模擬用戶操作]
-    L --> M[驗證結果]
-    M --> N[記錄截圖]
-    N --> O{是否還有<br/>未執行的測試?}
-    
-    O -->|是| K
-    O -->|否| P[更新執行狀態]
-    P --> Q[生成測試報告]
-    Q --> R[清理臨時文件]
-    R --> S[完成：輸出報告和記錄]
-    
-    style A fill:#e1f5ff
-    style S fill:#d4edda
-    style F fill:#fff3cd
-    style K fill:#f8d7da
+    A[使用者執行 Skill 並提供 URL] --> B[導航至目標頁面]
+    B --> C[擷取頁面快照與分析結構]
+    C --> D[識別可測試元素]
+    D --> E[生成測試案例]
+    E --> F[規則生成]
+    E --> G[AI 生成]
+    F --> H[合併與去重]
+    G --> H
+    H --> I{執行模式}
+    I -->|/quick-test| J[儲存測試案例記錄]
+    I -->|/e2e-test| K[生成 Playwright 腳本]
+    K --> L[執行測試腳本]
+    L --> M[收集測試結果]
+    M --> N[生成測試報告]
+    J --> O[完成]
+    N --> O
 ```
 
-**流程說明：**
+流程說明：
 
-1. **輸入階段**：用戶在 Cursor Chat 中提供 URL 和測試要求
-2. **分析階段**：使用 Playwright MCP 工具分析網頁結構
-3. **生成階段**：混合模式生成測試案例（規則 + AI）
-4. **記錄階段**：將測試案例保存到文件
-5. **執行階段**：模擬用戶操作執行所有測試案例
-6. **報告階段**：生成測試報告和改善建議
-
----
-
-## ✨ 功能特點
-
-1. **智能網頁分析** - 自動瀏覽網頁並抓取所有可測試元素
-2. **混合模式測試案例生成** - 規則生成 + AI 生成，確保全面覆蓋
-3. **用戶行為模擬** - 真實模擬用戶操作執行測試
-4. **詳細測試報告** - 生成 Markdown 報告並提供改善建議
-5. **完全自動化** - 只需提供 URL 和要求，一鍵完成所有測試
+1. **輸入階段** -- 使用者透過 Skill 指令提供目標 URL 與測試需求
+2. **分析階段** -- 透過 Playwright MCP 導航並分析頁面結構
+3. **生成階段** -- 以規則與 AI 混合模式生成測試案例
+4. **執行階段** -- `/e2e-test` 會產出 Playwright 腳本並執行；`/quick-test` 僅儲存測試案例
+5. **報告階段** -- 產出測試報告與改善建議
 
 ---
 
-## 📁 專案結構
+## 功能特點
+
+- **智能網頁分析** -- 自動瀏覽目標頁面並識別所有可測試元素
+- **混合模式測試案例生成** -- 結合規則生成與 AI 生成，確保測試覆蓋率
+- **Playwright 腳本產出** -- 自動生成可重複使用的測試腳本
+- **使用者行為模擬** -- 模擬真實使用者操作執行測試
+- **結構化測試報告** -- 產出 Markdown 格式報告，包含統計與改善建議
+- **繁體中文輸出** -- 所有報告與記錄皆以繁體中文撰寫
+
+---
+
+## 專案結構
 
 ```
 .
-├── src/                    # 源代碼
-│   ├── index.js           # 主程序入口
-│   └── modules/           # 功能模組
-├── reports/                # 測試報告輸出目錄
-├── screenshots/            # 測試截圖目錄
-├── docs/                   # 詳細文檔
-└── others/                # 歷史文件（不影響功能）
+├── .claude/
+│   ├── skills/              # Claude Code Skills 定義
+│   │   ├── e2e-test/        # 完整 E2E 測試
+│   │   ├── quick-test/      # 快速測試案例生成
+│   │   └── run-script/      # 重新執行測試腳本
+│   └── agents/              # 內部 Agent 定義
+├── src/                     # 核心模組原始碼
+│   ├── index.js
+│   └── modules/
+├── scripts/                 # 自動生成的 Playwright 測試腳本
+├── reports/                 # 測試報告與測試案例記錄
+├── screenshots/             # 測試截圖
+├── .mcp.json                # MCP 伺服器配置
+└── package.json
 ```
 
 ---
 
-## 📊 輸出結果
+## 輸出產物
 
-執行測試後會自動生成：
+執行測試後會自動生成以下檔案：
 
-1. **測試報告** - `reports/YYYYMMDD_e2eqa_HHMM.md`
+1. **測試報告** -- `reports/YYYYMMDD_e2eqa_HHMM.md`
    - 測試摘要（總數、通過、失敗、通過率）
-   - 詳細的測試案例執行結果
+   - 各測試案例的執行結果
    - 改善建議
 
-2. **測試案例記錄** - `reports/YYYYMMDD_HHMM_testcases.md`
-   - 所有生成的測試案例詳細信息
+2. **測試案例記錄** -- `reports/YYYYMMDD_HHMM_testcases.md`
+   - 所有生成的測試案例詳細資訊
    - 執行狀態
 
-3. **測試截圖** - `screenshots/`
-   - 每個測試案例的執行截圖
+3. **測試腳本** -- `scripts/*.js`
+   - 由 `/e2e-test` 自動產出的 Playwright 腳本
+   - 可透過 `/run-script` 重新執行
+
+4. **測試截圖** -- `screenshots/`
+   - 測試執行過程中的頁面截圖
 
 ---
 
-## ❓ 常見問題
+## 常見問題
 
-### Q: MCP 工具無法使用？
+### Q: Playwright MCP 無法使用
 
-**A:** 
-1. 確認 Playwright MCP 已在 Cursor 中配置
-2. 檢查 Cursor 設定中的 MCP Servers 狀態
-3. 重啟 Cursor IDE
+1. 確認已執行 `npx playwright install` 安裝瀏覽器
+2. 確認 `.mcp.json` 配置正確
+3. 重新啟動 Claude Code
 
-### Q: 測試執行失敗？
+### Q: 測試執行失敗
 
-**A:**
-1. 檢查目標網頁是否可訪問
-2. 確認網絡連接正常
-3. 查看錯誤日誌獲取詳細信息
+1. 確認目標網頁可正常存取
+2. 確認網路連線狀態正常
+3. 檢查 `scripts/` 目錄中的腳本是否完整
 
-### Q: 報告未生成？
+### Q: 報告未生成
 
-**A:**
-1. 確認 `reports/` 目錄有寫入權限
-2. 檢查是否有足夠的磁盤空間
+1. 確認 `reports/` 目錄存在且具有寫入權限
+2. 確認磁碟空間充足
 
----
+### Q: /run-script 找不到腳本
 
-## 📚 進階文檔
-
-如需了解更多詳細資訊，請參考：
-
-- 📖 [完整使用指南](USAGE_GUIDE.md) - 詳細的使用說明和範例
-- ⚡ [快速開始指南](QUICKSTART.md) - 5 分鐘快速上手
-- 🎯 [快速生成測試案例](QUICK_GENERATE_TESTCASES.md) - 測試案例生成指南
-- 🔗 [Cursor 整合指南](CURSOR_INTEGRATION.md) - Cursor 整合詳細說明
-- 🏗️ [系統架構說明](ARCHITECTURE.md) - 技術架構和模組說明
+1. 確認 `scripts/` 目錄中存在 `.js` 檔案
+2. 使用 `/run-script` 不帶參數以列出所有可用腳本
 
 ---
 
-## 📘 白皮書
+## 進階文檔
 
-深入了解 AI 自動化測試機器人的技術原理、設計理念和最佳實踐：
-
-- 📘 [E2E QA Bot v1.02 交接白皮書](others/old-docs/e2e_qabot_v1.02.md) - 完整技術文檔和設計說明
-
-> **注意**：白皮書包含詳細的技術架構、實現原理、設計決策和進階使用場景。適合開發者和技術決策者閱讀。
+- [完整使用指南](USAGE_GUIDE.md) -- 三個 Skills 的詳細說明與使用情境
+- [快速生成測試案例](QUICK_GENERATE_TESTCASES.md) -- `/quick-test` 專用指南
 
 ---
 
-## 📄 授權
+## 授權
 
 ### 使用許可證
 
 本專案採用自定義許可證，主要條款如下：
-
-- **商業使用**：需要付費授權，請聯繫 bradley8862@gmail.com
 - **學術使用**：免費使用（教育、研究、非營利組織）
-- **修改權限**：允許修改源代碼，但需保留版權聲明
+- **修改權限**：允許修改原始碼，但需保留版權聲明
 - **免責聲明**：使用本工具所產生的一切後果由使用者自行承擔
 
-**完整許可證條款請參閱 [LICENSE](LICENSE) 文件。**
-
-如需商業授權或有任何疑問，請聯繫：**bradley8862@gmail.com**
-
----
-
-**💡 提示**：這個工具專為 Cursor IDE 設計，充分利用 Cursor 的 AI 能力和 MCP 系統來實現智能自動化測試。建議優先使用 Cursor Chat 方式來執行測試！
+完整許可證條款請參閱 [LICENSE](LICENSE) 文件。

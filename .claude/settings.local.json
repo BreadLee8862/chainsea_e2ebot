@@ -7,5 +7,9 @@
       "Bash(ls -la \"C:\\\\Users\\\\Kay.Chung\\\\Desktop\\\\chainsea_e2ebot\\\\chainsea_e2ebot\\\\src\\\\modules\"\" | wc -l && ls -la \"C:UsersKay.ChungDesktopchainsea_e2ebotchainsea_e2ebotsrcutils\"\")",
       "Bash(ls:*)"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "playwright-test"
+  ],
+  "enableAllProjectMcpServers": true
 }
