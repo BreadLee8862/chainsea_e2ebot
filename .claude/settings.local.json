@@ -5,11 +5,21 @@
       "Bash(dir:*)",
       "Bash(tree:*)",
       "Bash(ls -la \"C:\\\\Users\\\\Kay.Chung\\\\Desktop\\\\chainsea_e2ebot\\\\chainsea_e2ebot\\\\src\\\\modules\"\" | wc -l && ls -la \"C:UsersKay.ChungDesktopchainsea_e2ebotchainsea_e2ebotsrcutils\"\")",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "WebSearch",
+      "WebFetch(domain:playwright.dev)",
+      "mcp__sequential-thinking__sequentialthinking",
+      "Bash(xargs:*)",
+      "WebFetch(domain:dev.to)",
+      "WebFetch(domain:shipyard.build)",
+      "WebFetch(domain:til.simonwillison.net)",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:github.com)",
+      "Bash(python3:*)"
     ]
   },
+  "enableAllProjectMcpServers": true,
   "enabledMcpjsonServers": [
     "playwright-test"
-  ],
-  "enableAllProjectMcpServers": true
+  ]
 }

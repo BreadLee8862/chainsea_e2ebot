@@ -1,16 +1,22 @@
 # AI 自動化測試機器人
 
-基於 Claude Code 和 Playwright MCP 的智能自動化測試工具。透過 Claude Code Skills 驅動，自動分析網頁結構、生成測試案例、執行測試並產出詳細報告。
+基於 Claude Code 和 Playwright Test MCP 的智能自動化測試工具。透過 Claude Code Skills 驅動，以 Planner / Generator / Healer 三大 Agent 為核心，完成從測試規劃、腳本生成到執行修復的完整 E2E 測試流程。
 
 ## 目錄
 
 - [環境需求](#環境需求)
 - [快速開始](#快速開始)
+- [Skills 總覽](#skills-總覽)
 - [使用方法](#使用方法)
+  - [/plan-test — 測試計畫生成](#plan-test--測試計畫生成)
+  - [/gen-test — 測試腳本生成](#gen-test--測試腳本生成)
+  - [/run-test — 測試執行與自動修復](#run-test--測試執行與自動修復)
+  - [/e2e-pipeline — 一鍵全流程](#e2e-pipeline--一鍵全流程)
 - [執行流程](#執行流程)
 - [功能特點](#功能特點)
 - [專案結構](#專案結構)
 - [輸出產物](#輸出產物)
+- [約束規範](#約束規範)
 - [常見問題](#常見問題)
 - [進階文檔](#進階文檔)
 - [授權](#授權)
@@ -25,7 +31,7 @@
 | Claude Code | 最新版本 |
 | Playwright | 透過 `npx playwright install` 安裝 |
 
-專案依賴 Playwright MCP 伺服器，配置定義於 `.mcp.json`。
+專案依賴 Playwright Test MCP 伺服器，配置定義於 `.mcp.json`。
 
 ---
 
@@ -50,70 +56,221 @@
 安裝完成後，在 Claude Code 中執行以下指令確認環境正常：
 
 ```
-/quick-test https://example.com
+/plan-test https://example.com
 ```
 
-若成功產出 `reports/` 目錄下的測試案例記錄，表示環境配置完成。
+若成功產出 `specs/` 目錄下的測試計畫檔案，表示環境配置完成。
+
+---
+
+## Skills 總覽
+
+本專案提供 4 個 Claude Code Skills，各自對應測試生命週期的不同階段，也可透過 Pipeline 一鍵串接：
+
+```
+使用者提供 URL + PRD/Spec
+        │
+        ▼
+  /plan-test  ─── DFS 探索網頁 + 分析需求 ──→ specs/*.plan.md
+        │
+        ▼
+  /gen-test   ─── 讀取計畫 + 生成測試腳本 ──→ tests/**/*.spec.ts
+        │
+        ▼
+  /run-test   ─── 執行測試 + 自動修復     ──→ reports/*.md + traces/
+        │
+        ▼
+  /e2e-pipeline ─── 一鍵串接以上三階段
+```
+
+| Skill | 角色 | 輸入 | 輸出 |
+|-------|------|------|------|
+| `/plan-test` | Planner | URL, PRD/Spec | `specs/*.plan.md` |
+| `/gen-test` | Generator | 測試計畫 | `tests/**/*.spec.ts` |
+| `/run-test` | Healer | 測試腳本 | `reports/*.md` + traces |
+| `/e2e-pipeline` | 全流程 | URL, PRD/Spec | 上述所有產物 |
 
 ---
 
 ## 使用方法
 
-本專案提供三個 Claude Code Skills，涵蓋測試的完整生命週期。
+### /plan-test -- 測試計畫生成
 
-### /e2e-test -- 完整 E2E 測試
-
-執行完整的端對端測試流程：分析頁面、生成測試案例、產出 Playwright 腳本、執行測試、生成報告。
+根據 PRD/Spec 文件與網頁結構分析，使用 DFS 演算法探索網站架構，產出結構化的測試計畫。
 
 ```
-/e2e-test <URL> [測試需求描述]
+/plan-test <url> [--prd <spec-path>] [--auth <storageState.json>] [--depth <N>]
 ```
 
-範例：
+**參數說明：**
 
-```
-/e2e-test https://example.com/login 重點測試登入功能與安全性
-```
+| 參數 | 必填 | 說明 |
+|------|------|------|
+| `<url>` | 是 | 目標網站 URL |
+| `--prd <path>` | 否 | PRD/Spec 需求文件路徑 |
+| `--auth <path>` | 否 | Playwright storageState JSON（預先登入狀態） |
+| `--depth <N>` | 否 | DFS 探索深度，預設 3 |
 
-輸出產物：
-- `scripts/*.js` -- Playwright 測試腳本
-- `reports/YYYYMMDD_e2eqa_HHMM.md` -- 測試報告
+**範例：**
 
-### /quick-test -- 快速測試案例生成
+```bash
+# 基本用法：探索網站並自動產出測試計畫
+/plan-test https://myapp.com
 
-快速分析頁面並生成測試案例，不執行測試。適用於測試規劃階段。
+# 結合 PRD 需求文件
+/plan-test https://myapp.com --prd docs/requirements.md
 
-```
-/quick-test <URL> [測試需求描述]
-```
-
-範例：
-
-```
-/quick-test https://example.com/contact 分析表單驗證項目
+# 需要登入的網站（提供 storageState）
+/plan-test https://myapp.com --auth auth/storageState.json --depth 5
 ```
 
-輸出產物：
-- `reports/YYYYMMDD_HHMM_testcases.md` -- 測試案例記錄
+**執行流程：**
 
-### /run-script -- 重新執行測試腳本
+1. **輸入解析** — 解析 URL 與各參數
+2. **Seed 準備** — 根據是否有 `--auth` 動態準備 seed 檔案
+3. **DFS 探索** — 從起始 URL 開始深度優先遍歷，擷取每頁的快照與互動元素
+4. **計畫生成** — 依據 PRD（若有）或探索結果，產出測試場景（Happy Path / Edge Cases / Error Handling / 跨頁流程）
+5. **儲存計畫** — 輸出到 `specs/<plan-name>.plan.md`
 
-執行 `scripts/` 目錄中既有的 Playwright 測試腳本。
+**輸出產物：**
+- `specs/<plan-name>.plan.md` — 結構化測試計畫
+
+---
+
+### /gen-test -- 測試腳本生成
+
+讀取測試計畫，逐一為每個測試場景生成 Playwright `.spec.ts` 測試檔案。
 
 ```
-/run-script [腳本檔名]
+/gen-test <plan-path> [--seed <seed-file>]
 ```
 
-範例：
+**參數說明：**
+
+| 參數 | 必填 | 說明 |
+|------|------|------|
+| `<plan-path>` | 是 | 測試計畫路徑（如 `specs/myapp.plan.md`） |
+| `--seed <path>` | 否 | 自訂 seed 檔案路徑，預設 `seed.spec.ts` |
+
+**範例：**
+
+```bash
+# 根據計畫生成測試腳本
+/gen-test specs/myapp.plan.md
+
+# 使用自訂 seed 檔案
+/gen-test specs/myapp.plan.md --seed custom-seed.spec.ts
+```
+
+**執行流程：**
+
+1. **讀取計畫** — 解析 `specs/*.plan.md` 中所有 test suites 與 test cases
+2. **逐一生成** — 對每個 test case：
+   - 呼叫 Generator 設定頁面
+   - 依計畫步驟使用瀏覽器工具操作與驗證
+   - 擷取執行日誌並寫入測試檔案
+3. **約束注入** — 自動注入穩定性程式碼（關閉動畫、凍結時間、Mock 第三方 API）
+4. **生成後驗證** — 掃描所有 `.spec.ts`，確認無禁用 selector（`nth-child`），僅使用 `getByRole` / `getByLabel` / `data-testid`
+
+**輸出產物：**
+- `tests/<suite-name>/<test-name>.spec.ts` — Playwright 測試檔案
+
+---
+
+### /run-test -- 測試執行與自動修復
+
+執行 Playwright 測試並對失敗的測試進行一次自動修復嘗試，最終產出詳細報告。
 
 ```
-/run-script                          # 列出可用腳本
-/run-script latest                   # 執行最新腳本
-/run-script test_login_20250116.js   # 執行指定腳本
+/run-test [test-path] [--trace] [--project <name>]
 ```
 
-輸出產物：
-- `reports/*.md` -- 執行結果報告
+**參數說明：**
+
+| 參數 | 必填 | 說明 |
+|------|------|------|
+| `[test-path]` | 否 | 測試檔案或目錄路徑（省略則列出所有測試供選擇） |
+| `--trace` | 否 | 啟用 Playwright trace 記錄 |
+| `--project <name>` | 否 | Playwright 專案名稱（如 `chromium`） |
+
+**範例：**
+
+```bash
+# 執行所有測試
+/run-test
+
+# 執行特定目錄的測試
+/run-test tests/login/
+
+# 執行單一測試並啟用 trace
+/run-test tests/login/happy-path.spec.ts --trace
+
+# 指定專案
+/run-test --project chromium
+```
+
+**執行流程：**
+
+1. **測試探索** — 列出可用測試，讓使用者選擇（若未指定路徑）
+2. **執行測試** — 使用 `npx playwright test` 或 MCP test_run 執行
+3. **自動修復（Healing）** — 對每個失敗的測試：
+   - 進入除錯模式，檢查頁面狀態
+   - 分析失敗原因（selector 過時 / timing / auth / assertion）
+   - 嘗試修復並重新執行 **一次**
+   - 若仍失敗 → 標記 `test.fixme()` 並快速跳過
+4. **Trace 與 Diff** — 收集 trace 檔案、產出修復前後的 diff
+5. **生成報告** — 包含測試摘要、每項測試結果、修復紀錄、問題清單、改善建議
+
+**輸出產物：**
+- `reports/YYYYMMDD_e2eqa_HHMM.md` — 測試報告
+- `test-results/` — Playwright 原生輸出
+- Trace 檔案
+
+---
+
+### /e2e-pipeline -- 一鍵全流程
+
+一鍵串接 Plan → Generate → Run 三個階段，從網址到報告一步完成。
+
+```
+/e2e-pipeline <url> [--prd <spec-path>] [--auth <storageState.json>] [--depth <N>] [--project <name>]
+```
+
+**參數說明：**
+
+| 參數 | 必填 | 說明 |
+|------|------|------|
+| `<url>` | 是 | 目標網站 URL |
+| `--prd <path>` | 否 | PRD/Spec 需求文件路徑 |
+| `--auth <path>` | 否 | storageState JSON（預先登入狀態） |
+| `--depth <N>` | 否 | DFS 探索深度，預設 3 |
+| `--project <name>` | 否 | Playwright 專案名稱 |
+
+**範例：**
+
+```bash
+# 最簡用法：一鍵測試
+/e2e-pipeline https://myapp.com
+
+# 完整參數
+/e2e-pipeline https://myapp.com --prd docs/spec.md --auth auth/state.json --depth 4 --project chromium
+```
+
+**執行流程：**
+
+```
+Stage 1: Plan    → specs/*.plan.md        ← DFS 探索 + 計畫生成
+Stage 2: Generate → tests/**/*.spec.ts     ← 逐一生成測試腳本
+Stage 3: Run      → reports/*.md           ← 執行 + 修復 + 報告
+```
+
+每個 Stage 完成後會回報進度。各 Stage 的細節邏輯分別同 `/plan-test`、`/gen-test`、`/run-test`。
+
+**輸出產物：**
+- `specs/<plan-name>.plan.md` — 測試計畫
+- `tests/<suite>/<test>.spec.ts` — 測試腳本
+- `reports/YYYYMMDD_e2eqa_HHMM.md` — 測試報告
+- `test-results/` — Playwright 原生輸出 + traces
 
 ---
 
@@ -121,42 +278,49 @@
 
 ```mermaid
 graph TD
-    A[使用者執行 Skill 並提供 URL] --> B[導航至目標頁面]
-    B --> C[擷取頁面快照與分析結構]
-    C --> D[識別可測試元素]
-    D --> E[生成測試案例]
-    E --> F[規則生成]
-    E --> G[AI 生成]
-    F --> H[合併與去重]
-    G --> H
-    H --> I{執行模式}
-    I -->|/quick-test| J[儲存測試案例記錄]
-    I -->|/e2e-test| K[生成 Playwright 腳本]
-    K --> L[執行測試腳本]
-    L --> M[收集測試結果]
-    M --> N[生成測試報告]
-    J --> O[完成]
-    N --> O
+    A[使用者提供 URL + PRD/Spec] --> B{選擇 Skill}
+
+    B -->|/plan-test| C[Stage 1: Planner]
+    B -->|/gen-test| D[Stage 2: Generator]
+    B -->|/run-test| E[Stage 3: Healer]
+    B -->|/e2e-pipeline| C
+
+    C --> C1[Seed 準備 + storageState]
+    C1 --> C2[DFS 深度優先探索網站]
+    C2 --> C3[分類互動元素: Forms / Buttons / Links]
+    C3 --> C4[產出測試計畫 specs/*.plan.md]
+
+    C4 -->|/e2e-pipeline| D
+    D --> D1[讀取計畫並解析 Test Suites]
+    D1 --> D2[逐一生成 .spec.ts 測試檔案]
+    D2 --> D3[注入穩定性約束: 動畫關閉 / 時間凍結 / Mock]
+    D3 --> D4[驗證 Locator 規範合規性]
+
+    D4 -->|/e2e-pipeline| E
+    E --> E1[執行 npx playwright test]
+    E1 --> E2{測試結果}
+    E2 -->|通過| E5[記錄通過]
+    E2 -->|失敗| E3[Healing: 分析原因 + 嘗試修復一次]
+    E3 --> E4{修復結果}
+    E4 -->|成功| E5
+    E4 -->|仍失敗| E6[標記 test.fixme 並跳過]
+    E5 --> E7[生成報告 reports/*.md]
+    E6 --> E7
 ```
-
-流程說明：
-
-1. **輸入階段** -- 使用者透過 Skill 指令提供目標 URL 與測試需求
-2. **分析階段** -- 透過 Playwright MCP 導航並分析頁面結構
-3. **生成階段** -- 以規則與 AI 混合模式生成測試案例
-4. **執行階段** -- `/e2e-test` 會產出 Playwright 腳本並執行；`/quick-test` 僅儲存測試案例
-5. **報告階段** -- 產出測試報告與改善建議
 
 ---
 
 ## 功能特點
 
-- **智能網頁分析** -- 自動瀏覽目標頁面並識別所有可測試元素
-- **混合模式測試案例生成** -- 結合規則生成與 AI 生成，確保測試覆蓋率
-- **Playwright 腳本產出** -- 自動生成可重複使用的測試腳本
-- **使用者行為模擬** -- 模擬真實使用者操作執行測試
-- **結構化測試報告** -- 產出 Markdown 格式報告，包含統計與改善建議
-- **繁體中文輸出** -- 所有報告與記錄皆以繁體中文撰寫
+- **DFS 網站探索** — 深度優先遍歷網站架構，自動建構 Site Map
+- **PRD 驅動測試規劃** — 以需求文件為主軸對照網頁結構，確保覆蓋率
+- **Playwright Test MCP 整合** — 使用 Planner / Generator / Healer 三大 Agent
+- **穩定性約束自動注入** — 關閉動畫、凍結時間、Mock 第三方 API
+- **Locator 規範強制** — 僅允許 `getByRole` / `getByLabel` / `data-testid`，禁止 `nth-child`
+- **一次性自動修復** — 失敗測試自動分析並修復，限制一次嘗試避免無限迴圈
+- **結構化報告** — 包含摘要、明細、修復紀錄、Trace 連結、改善建議
+- **繁體中文輸出** — 所有報告與記錄皆以繁體中文撰寫
+- **storageState 支援** — 透過預先登入狀態處理需認證的頁面
 
 ---
 
@@ -165,18 +329,30 @@ graph TD
 ```
 .
 ├── .claude/
-│   ├── skills/              # Claude Code Skills 定義
-│   │   ├── e2e-test/        # 完整 E2E 測試
-│   │   ├── quick-test/      # 快速測試案例生成
-│   │   └── run-script/      # 重新執行測試腳本
-│   └── agents/              # 內部 Agent 定義
-├── src/                     # 核心模組原始碼
-│   ├── index.js
-│   └── modules/
-├── scripts/                 # 自動生成的 Playwright 測試腳本
-├── reports/                 # 測試報告與測試案例記錄
-├── screenshots/             # 測試截圖
-├── .mcp.json                # MCP 伺服器配置
+│   └── skills/                 # Claude Code Skills 定義
+│       ├── plan-test/          # 測試計畫生成（Planner）
+│       │   ├── SKILL.md
+│       │   └── references/
+│       │       └── constraints.md
+│       ├── gen-test/           # 測試腳本生成（Generator）
+│       │   ├── SKILL.md
+│       │   └── references/
+│       │       └── constraints.md
+│       ├── run-test/           # 測試執行與修復（Healer）
+│       │   ├── SKILL.md
+│       │   └── references/
+│       │       └── constraints.md
+│       └── e2e-pipeline/       # 一鍵全流程
+│           └── SKILL.md
+├── specs/                      # 測試計畫（/plan-test 輸出）
+├── tests/                      # 測試腳本（/gen-test 輸出）
+│   └── <suite-name>/
+│       └── <test-name>.spec.ts
+├── reports/                    # 測試報告（/run-test 輸出）
+├── test-results/               # Playwright 原生輸出與 Trace
+├── seed.spec.ts                # Seed 檔案（Generator 起點）
+├── Notice.md                   # 約束規範來源
+├── .mcp.json                   # MCP 伺服器配置
 └── package.json
 ```
 
@@ -186,21 +362,37 @@ graph TD
 
 執行測試後會自動生成以下檔案：
 
-1. **測試報告** -- `reports/YYYYMMDD_e2eqa_HHMM.md`
-   - 測試摘要（總數、通過、失敗、通過率）
-   - 各測試案例的執行結果
-   - 改善建議
+| 產物 | 路徑 | 產生來源 |
+|------|------|----------|
+| 測試計畫 | `specs/<plan-name>.plan.md` | `/plan-test` |
+| 測試腳本 | `tests/<suite>/<test>.spec.ts` | `/gen-test` |
+| 測試報告 | `reports/YYYYMMDD_e2eqa_HHMM.md` | `/run-test` |
+| Trace 檔案 | `test-results/` | `/run-test` |
 
-2. **測試案例記錄** -- `reports/YYYYMMDD_HHMM_testcases.md`
-   - 所有生成的測試案例詳細資訊
-   - 執行狀態
+---
 
-3. **測試腳本** -- `scripts/*.js`
-   - 由 `/e2e-test` 自動產出的 Playwright 腳本
-   - 可透過 `/run-script` 重新執行
+## 約束規範
 
-4. **測試截圖** -- `screenshots/`
-   - 測試執行過程中的頁面截圖
+所有 Skills 遵守以下約束（定義於 `Notice.md`）：
+
+### Planner 約束
+- 提供 `storageState` 來做預先登入，不透過 UI 建立狀態
+- 所有網頁探索僅供分析，不進行實際測試操作
+
+### Generator 約束
+- 一律使用 `getByRole` / `getByLabel` / `data-testid`
+- 禁止使用 `nth-child` 等 CSS 位置選擇器
+- 關閉動畫（CSS injection）
+- Route handlers mock 掉第三方呼叫
+- 凍結時間（`page.clock.install()`）避免 flaky spinner
+
+### Healer 約束
+- 自動修復限制只嘗試**一次**就快速失敗
+- 輸出 trace 和 diff 方便定位問題
+- 尋找 timing 與 multi-step-auth 加強方式
+
+### Agent 通用約束
+- 不要讓 agent 透過 UI 自己建立狀態
 
 ---
 
@@ -212,28 +404,41 @@ graph TD
 2. 確認 `.mcp.json` 配置正確
 3. 重新啟動 Claude Code
 
-### Q: 測試執行失敗
+### Q: 需要登入才能測試的頁面怎麼辦？
 
-1. 確認目標網頁可正常存取
-2. 確認網路連線狀態正常
-3. 檢查 `scripts/` 目錄中的腳本是否完整
+使用 `--auth` 參數提供 Playwright `storageState` JSON 檔案：
 
-### Q: 報告未生成
+```bash
+# 先手動產生 storageState
+npx playwright codegen --save-storage=auth/storageState.json https://myapp.com
 
-1. 確認 `reports/` 目錄存在且具有寫入權限
-2. 確認磁碟空間充足
+# 再使用 storageState 執行測試
+/plan-test https://myapp.com --auth auth/storageState.json
+```
 
-### Q: /run-script 找不到腳本
+### Q: 測試生成的 locator 不正確
 
-1. 確認 `scripts/` 目錄中存在 `.js` 檔案
-2. 使用 `/run-script` 不帶參數以列出所有可用腳本
+Generator 會自動使用 `getByRole` / `getByLabel` / `data-testid`。若仍有問題：
+1. 確認目標元素具有適當的 ARIA 屬性或 `data-testid`
+2. 使用 `/run-test` 的 Healer 功能自動修復 selector
+
+### Q: 自動修復為何只嘗試一次？
+
+為避免無限迴圈與浪費時間，Healer 限制只嘗試一次修復。若仍失敗會標記 `test.fixme()` 並在報告中記錄問題原因，方便人工介入。
+
+### Q: 如何只執行部分流程？
+
+各 Skill 可獨立使用：
+- 只需計畫 → `/plan-test`
+- 只需生成 → `/gen-test`（需先有計畫檔案）
+- 只需執行 → `/run-test`（需先有測試檔案）
+- 全部一起 → `/e2e-pipeline`
 
 ---
 
 ## 進階文檔
 
-- [完整使用指南](USAGE_GUIDE.md) -- 三個 Skills 的詳細說明與使用情境
-- [快速生成測試案例](QUICK_GENERATE_TESTCASES.md) -- `/quick-test` 專用指南
+- [Notice.md](Notice.md) — 約束規範定義
 
 ---
 
