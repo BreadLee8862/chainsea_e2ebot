@@ -60,10 +60,11 @@
    npm install
    ```
 
-2. 安裝 Playwright 瀏覽器
+2. 安裝 Playwright 瀏覽器 / MCP
 
    ```bash
    npx playwright install
+   claude mcp add --transport stdio playwright npx @executeautomation/playwright-mcp-server
    ```
 
 ### 驗證安裝
