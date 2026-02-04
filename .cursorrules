@@ -1,8 +1,0 @@
-# AI Test Robot Rules
-
-This project uses Playwright MCP for web automation testing.
-- Use Playwright MCP tools for browser interactions
-- Generate comprehensive test cases including positive, negative, and edge cases
-- Simulate real user behavior in tests
-- Generate detailed test reports with improvement suggestions
-

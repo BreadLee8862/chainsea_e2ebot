@@ -349,3 +349,31 @@ SMTP_PORT=587
 SMTP_USER="dev@ethereal.email"
 SMTP_PASS="devpassword"
 MAIL_FROM="遊戲論壇 <noreply@gameforum.dev>"
+
+---
+
+## 15. 測試帳號
+
+開發與測試環境可使用以下預設帳號（透過 `npx prisma db seed` 建立）：
+
+| 角色 | Email | 密碼 | 暱稱 | 說明 |
+|------|-------|------|------|------|
+| 管理員 | `admin@gameforum.dev` | `Admin123!` | 管理員 | 擁有完整管理權限，可刪除任意留言、封禁使用者 |
+| 一般用戶 | `user@gameforum.dev` | `User1234` | 玩家一號 | 標準使用者權限，可發文、留言、檢舉 |
+
+### 注意事項
+- 以上帳號僅供開發與測試環境使用
+- 帳號已預設 `emailVerified: true`，可直接登入
+- 正式環境部署時請勿使用這些帳號
+- 如需重新建立測試資料，執行：`npx prisma db seed`
+
+### Playwright StorageState
+測試時可使用預先產生的登入狀態檔案：
+- `storage-state-user.json` - 一般用戶登入狀態
+- `storage-state-admin.json` - 管理員登入狀態
+
+產生方式：
+```bash
+npx ts-node scripts/get-storage-state.ts user   # 一般用戶
+npx ts-node scripts/get-storage-state.ts admin  # 管理員
+```
