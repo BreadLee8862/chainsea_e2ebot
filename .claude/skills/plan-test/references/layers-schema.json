@@ -1,0 +1,167 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Planners-layers-e2e Schema",
+  "description": "L1 + L2 分層規劃輸出格式",
+
+  "definitions": {
+    "ExtractedElement": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["button", "input", "link", "select", "checkbox", "radio", "textarea", "text", "image"],
+          "description": "UI 元素類型"
+        },
+        "request_description": {
+          "type": "string",
+          "description": "元素用途的可讀描述"
+        },
+        "identifier_type": {
+          "type": "string",
+          "enum": ["data-testid", "role", "label"],
+          "description": "定位器類型（僅允許 getByRole/getByLabel/data-testid）"
+        },
+        "identifier_tracking": {
+          "type": "string",
+          "description": "具體的 selector 值"
+        }
+      },
+      "required": ["type", "request_description", "identifier_type", "identifier_tracking"]
+    },
+
+    "ExecutionStep": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "string",
+          "description": "步驟的自然語言描述"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["navigate", "click", "input", "select", "assert", "wait", "hover", "drag"],
+          "description": "動作類型"
+        },
+        "extracted_data": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ExtractedElement" },
+          "description": "此步驟相關的 UI 元素（L2 階段填充）"
+        }
+      },
+      "required": ["step", "action", "extracted_data"]
+    },
+
+    "PrerequisiteStep": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "string",
+          "description": "前置步驟的自然語言描述"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["navigate", "click", "input", "select", "wait"],
+          "description": "動作類型"
+        },
+        "target": {
+          "type": "string",
+          "description": "目標 URL（用於 navigate）"
+        },
+        "field": {
+          "type": "string",
+          "description": "欄位名稱（用於 input）"
+        },
+        "extracted_data": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ExtractedElement" },
+          "description": "此步驟相關的 UI 元素（L2 階段填充）"
+        }
+      },
+      "required": ["step", "action"]
+    },
+
+    "Prerequisites": {
+      "type": "object",
+      "properties": {
+        "requires_auth": {
+          "type": "boolean",
+          "description": "是否需要登入"
+        },
+        "auth_steps": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/PrerequisiteStep" },
+          "description": "登入/授權步驟（依照 PRD 描述）"
+        },
+        "data_setup": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/PrerequisiteStep" },
+          "description": "資料準備步驟（依照 PRD 描述）"
+        },
+        "prd_reference": {
+          "type": "string",
+          "description": "PRD 中相關章節的引用"
+        }
+      }
+    },
+
+    "Module": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "此模組對應的頁面 URL"
+        },
+        "purpose": {
+          "type": "string",
+          "description": "此頁面的用途描述"
+        },
+        "prerequisites": {
+          "$ref": "#/definitions/Prerequisites",
+          "description": "前置操作（如登入、資料準備等，依照 PRD 執行）"
+        },
+        "execution_steps": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ExecutionStep" },
+          "description": "此模組內的執行步驟"
+        }
+      },
+      "required": ["url", "purpose", "execution_steps"]
+    }
+  },
+
+  "type": "object",
+  "properties": {
+    "testCase": {
+      "type": "string",
+      "description": "測試案例名稱"
+    },
+    "suite": {
+      "type": "string",
+      "description": "測試套件名稱"
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["high", "medium", "low"],
+      "description": "測試優先級"
+    },
+    "category": {
+      "type": "string",
+      "enum": ["happy_path", "edge_case", "error_handling", "cross_page"],
+      "description": "測試類別"
+    },
+    "modules": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/Module" },
+      "description": "測試模組列表（以 URL 變化為切分點）"
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "created_at": { "type": "string", "format": "date-time" },
+        "prd_source": { "type": "string" },
+        "layer_version": { "type": "string", "enum": ["L1", "L2", "L2-refined"] }
+      }
+    }
+  },
+  "required": ["testCase", "suite", "modules"]
+}

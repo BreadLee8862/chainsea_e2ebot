@@ -6,7 +6,7 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash, mcp__playwright-test__planne
 
 # E2E Pipeline — 一鍵全流程
 
-使用方式：`/e2e-pipeline <url> [--prd <spec-path>] [--auth <storageState.json>] [--depth <N>] [--project <name>]`
+使用方式：`/e2e-pipeline <url> [--prd <spec-path>] [--auth <storageState.json>] [--project <name>]`
 
 ---
 
@@ -16,7 +16,6 @@ Parse `$ARGUMENTS`:
 - First argument starting with `http` → target URL
 - `--prd <path>` → PRD/Spec 需求文件路徑
 - `--auth <path>` → storageState JSON 路徑（預先登入狀態）
-- `--depth <N>` → DFS 探索深度（預設 3）
 - `--project <name>` → Playwright project name (e.g., `chromium`)
 
 If no URL provided, ask the user for the target URL.
@@ -26,60 +25,114 @@ If no URL provided, ask the user for the target URL.
 ## Pipeline Overview
 
 ```
-Stage 1: Plan  ──→ specs/*.plan.md
-Stage 2: Generate ──→ tests/**/*.spec.ts
-Stage 3: Run + Heal ──→ reports/*.md
+┌─────────────────────────────────────────────────────────────────┐
+│                      E2E Pipeline                               │
+├─────────────────────────────────────────────────────────────────┤
+│  Stage 1: Plan (L1+L2)                                          │
+│    ├─ L1 場景模組化  ──→  JSON (extracted_data: [])             │
+│    ├─ L2 元素抽取    ──→  JSON (extracted_data: populated)      │
+│    └─ L2 精煉驗證    ──→  specs/*.layers.json + *.plan.md       │
+│                                                                 │
+│  Stage 2: Generate                                              │
+│    └─ 讀取 L2 JSON   ──→  tests/**/*.spec.ts                    │
+│                                                                 │
+│  Stage 3: Run + Heal                                            │
+│    └─ 執行 + 修復    ──→  reports/*.md                          │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 Report progress to the user after each stage completes.
 
 ---
 
-## Stage 1: 測試計畫生成（/plan-test 邏輯）
+## Stage 1: 測試計畫生成（L1 + L2 分層架構）
 
-Execute the full `/plan-test` workflow:
+Execute the full `/plan-test` workflow with L1+L2 layers:
 
 ### 1.1 Seed 檔案準備
 - Read `seed.spec.ts`
 - If `--auth` provided, create modified seed with `test.use({ storageState: '<path>' })`
 - Call `mcp__playwright-test__planner_setup_page` with seed file
 
-### 1.2 DFS 網頁探索
-- Start from the target URL
-- Use `browser_navigate` + `browser_snapshot` for each page
-- Extract and classify all interactive elements (Forms, Buttons, Links, Interactive, Content)
-- Recursively explore same-domain links up to `--depth` levels
-- Build a complete Site Map
+### 1.2 L1 場景模組化
 
-### 1.3 測試計畫生成
-- If PRD provided: map requirements to Site Map elements
-- If no PRD: infer user flows from navigation patterns
-- Generate test scenarios: Happy Path, Edge Cases, Error Handling, Cross-page Flows
-- Each test includes: name, steps, expected results, suite, target file path
+**目標**：將 PRD 轉成結構化 JSON，以 URL 變化為模組切分點
 
-### 1.4 儲存計畫
-- Call `mcp__playwright-test__planner_save_plan`
+- 讀取 PRD/Spec 文件（如提供）
+- 將測試流程切分為多個 Modules
+- **關鍵原則**：URL 變化時為模組邊界 (Module Boundary)
+- 每個 module 包含 `execution_steps`，標記 action 類型
+
+#### 前置操作處理 (Prerequisites)
+
+**重要**：某些頁面可能需要前置操作才能存取
+
+| 類型 | 處理方式 |
+|-----|---------|
+| 登入 | 依 PRD 提供的帳密執行登入流程 |
+| 權限 | 依 PRD 描述切換角色或使用對應帳號 |
+| 資料準備 | 依 PRD 步驟建立必要資料 |
+
+- **所有前置操作必須嚴格依照 PRD 描述執行**
+- 在 module 中標記 `prerequisites` 欄位
+- 使用 PRD 或用戶提供的資訊（帳號、密碼等）
+
+**L1 輸出**：JSON with `extracted_data: []` and `prerequisites`
+
+### 1.3 L2 元素抽取
+
+**目標**：為每個步驟抽取對應的 UI 元素 selector
+
+- **一次只處理一頁**：逐 module 處理
+- **處理前置操作**：如 module 有 `prerequisites`，依 PRD 執行並抽取元素
+- `browser_navigate` to module URL
+- `browser_snapshot` capture page state
+- `browser_generate_locator` 獲取穩定定位器
+- 填充 `extracted_data` array（包含前置操作和主要步驟）
+
+**定位器規範**（一律使用，禁止 XPath/CSS）：
+1. `data-testid` (最穩定)
+2. `getByRole` with accessible name
+3. `getByLabel` for form fields
+
+### 1.4 L2 精煉驗證
+
+**目標**：精煉並驗證 selector 品質
+
+| 問題類型 | 修復策略 |
+|---------|---------|
+| Selector 重複 | 保留最穩定的一個 |
+| Selector 不穩定 | 改用 role/label/testid |
+| 步驟對應不清 | 重新對應正確元素 |
+
+### 1.5 儲存計畫
+- Save JSON to `specs/<plan-name>.layers.json`
+- Call `mcp__playwright-test__planner_save_plan` for Markdown
 - Save to `specs/<plan-name>.plan.md`
 
-**Stage 1 Output**: `specs/<plan-name>.plan.md`
+**Stage 1 Output**:
+- `specs/<plan-name>.layers.json` — L2 結構化資料
+- `specs/<plan-name>.plan.md` — 人類可讀文件
 
 ---
 
 ## Stage 2: 測試腳本生成（/gen-test 邏輯）
 
-Execute the full `/gen-test` workflow using the plan from Stage 1:
+Execute the full `/gen-test` workflow using the L2 plan from Stage 1:
 
 ### 2.1 讀取計畫
-- Read the plan file generated in Stage 1
-- Parse all test suites and test cases
+- **優先讀取** `specs/<plan-name>.layers.json`（L2 結構化資料）
+- 解析所有 test cases 和 modules
+- 使用預先綁定的 `extracted_data` selector
 
 ### 2.2 逐一生成測試
 For each test case:
 1. Call `mcp__playwright-test__generator_setup_page` with the test plan and seed
-2. Execute steps using browser tools (navigate, click, type, etc.)
-3. Verify expected results using `browser_verify_*` tools
-4. Call `mcp__playwright-test__generator_read_log`
-5. Call `mcp__playwright-test__generator_write_test` to save the test file
+2. 使用 L2 的 `extracted_data` 中的 selector 進行操作
+3. Execute steps using browser tools (navigate, click, type, etc.)
+4. Verify expected results using `browser_verify_*` tools
+5. Call `mcp__playwright-test__generator_read_log`
+6. Call `mcp__playwright-test__generator_write_test` to save the test file
 
 ### 2.3 約束注入
 Every `.spec.ts` must include:
@@ -126,12 +179,14 @@ Save to `reports/YYYYMMDD_e2eqa_HHMM.md`:
 
 ---
 
-## All Constraints (from Notice.md)
+## All Constraints
 
-### Planner
+### Planner (L1 + L2)
 1. 提供 storageState 來做預先登入
 2. 不要讓 agent 透過 UI 自己建立狀態
 3. 所有探索僅供分析，不進行實際測試操作
+4. **一次只處理一頁**：L2 extraction 逐 module 處理
+5. **Locator 規範**：一律使用 `getByRole`/`getByLabel`/`data-testid`，禁止 XPath、CSS、nth-child
 
 ### Generator
 1. 一律使用 `getByRole`/`getByLabel` 和 `data-testid`
@@ -148,12 +203,23 @@ Save to `reports/YYYYMMDD_e2eqa_HHMM.md`:
 ### Agent
 1. 不要讓 agent 透過 UI 自己建立狀態
 
+---
+
 ## Output
 
-- `specs/<plan-name>.plan.md` — Test plan
-- `tests/<suite>/<test>.spec.ts` — Test files
-- `reports/YYYYMMDD_e2eqa_HHMM.md` — Test report
-- `test-results/` — Playwright native output + traces
+```
+specs/
+├── <plan-name>.layers.json   # L2 結構化資料 (JSON)
+└── <plan-name>.plan.md       # 人類可讀文件 (Markdown)
+
+tests/
+└── <suite>/<test>.spec.ts    # Playwright 測試腳本
+
+reports/
+└── YYYYMMDD_e2eqa_HHMM.md    # 測試報告
+
+test-results/                  # Playwright native output + traces
+```
 
 ## Language
 

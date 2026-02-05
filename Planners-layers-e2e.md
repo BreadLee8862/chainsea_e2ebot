@@ -110,3 +110,38 @@
 **注意：**
 - 請注意「先抽取、再驗證精煉」來提升selector品質，並且保持**一次只處理一頁**
 - 建議用XPath
+
+
+### Layer-Strategy
+```mermaid
+flowchart LR
+    subgraph Level1["Level 1 – Scenario Modularization"]
+        direction LR
+        A["🗎 Test Case"] --> B["🤖 Test Case\nRestructuring Prompt"]
+        B --> C["🗎 Restructured\nTest Case"]
+    end
+
+    subgraph Level2["Level 2 – Extraction and Refinement of User Interface Elements"]
+        direction LR
+        D["🗎 Restructured\nTest Case"] --> E["🤖 UI Element\nExtraction Prompt"]
+        E --> F["🗎 Extracted\nUI Data"]
+        F --> G["🤖 UI Element\nRefinement Prompt"]
+        G --> H["🗎 Refined UI\nData"]
+    end
+
+    subgraph Level3["Level 3 – Generation of Executable E2E Scripts"]
+        direction LR
+        I["🗎 Refined UI\nData"] --> J["🤖 Script Test\nGeneration Prompt"]
+        J --> K["🗎 End-To-End\nTest Script"]
+    end
+
+    C --> D
+    H --> I
+
+    style Level1 fill:#e8f4fd,stroke:#1a73e8,stroke-width:2px,stroke-dasharray:8 4
+    style Level2 fill:#fce4ec,stroke:#e53935,stroke-width:2px,stroke-dasharray:8 4
+    style Level3 fill:#e8f4fd,stroke:#1a73e8,stroke-width:2px,stroke-dasharray:8 4
+
+
+
+```
